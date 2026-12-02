@@ -572,6 +572,8 @@ static bool has_project_marker(const std::string& dir) {
 
 static std::vector<std::string> discover_projects(const std::string& root) {
     std::vector<std::string> out;
+    // 根本身就是一个项目时（scan D:/某个项目），别再往下找子项目，直接收它
+    if (has_project_marker(root)) { out.push_back(norm_path(root)); return out; }
     static const std::set<std::string> skip = {".git",".vscode",".idea","node_modules"};
     for (auto& n : list_dir(root)) {
         std::string p = root + "/" + n;

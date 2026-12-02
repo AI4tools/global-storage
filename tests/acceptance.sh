@@ -16,7 +16,8 @@ chk() { # name got want
   if [ "$2" = "$3" ]; then printf '  PASS  %-40s %s\n' "$1" "$2"; pass=$((pass+1))
   else printf '  FAIL  %-40s got=[%s] want=[%s]\n' "$1" "$2" "$3"; fail=$((fail+1)); fi
 }
-jq_() { python -c "import sys,json;d=json.load(sys.stdin);print(eval('d'+sys.argv[1]))" "$1"; }
+PY="$(command -v python3 || command -v python || echo python3)"
+jq_() { "$PY" -c "import sys,json;d=json.load(sys.stdin);print(eval('d'+sys.argv[1]))" "$1"; }
 
 # ── 夹具：三个不同工程结构的假项目 ──
 A1="$FIX/maaproject"                  # cpp：CMakeLists + src
@@ -79,8 +80,8 @@ OUT=$(printf '%s\n' \
  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}' \
  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find_projects","arguments":{"query":"截图"}}}' \
  | $P mcp 2>/dev/null)
-chk "MCP protocolVersion"      "$(echo "$OUT" | head -1 | python -c "import sys,json;print(json.load(sys.stdin)['result']['protocolVersion'])")" "2024-11-05"
-chk "MCP find_projects 命中"   "$(echo "$OUT" | tail -1 | python -c "import sys,json;print('jxgy2' in json.load(sys.stdin)['result']['content'][0]['text'])")" "True"
+chk "MCP protocolVersion"      "$(echo "$OUT" | head -1 | "$PY" -c "import sys,json;print(json.load(sys.stdin)['result']['protocolVersion'])")" "2024-11-05"
+chk "MCP find_projects 命中"   "$(echo "$OUT" | tail -1 | "$PY" -c "import sys,json;print('jxgy2' in json.load(sys.stdin)['result']['content'][0]['text'])")" "True"
 
 echo
 echo "════════ PASS=$pass FAIL=$fail ════════"

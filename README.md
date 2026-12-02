@@ -99,6 +99,20 @@ make test     # 端到端验收：21 条断言，自造假工程，PASS=21 FAIL=
 make gate     # 发布前隐私闸门
 ```
 
+### 不想编译：直接用预编译包
+
+`.github/workflows/build.yml` 在 ubuntu / macOS(arm64) / windows 三个 runner 上跑同一套
+`build.sh` + 验收 + 闸门，产物见 [Releases](../../releases)：
+
+| 包 | 内容 |
+|---|---|
+| `projdb-<版本>-win64.zip` | `projdb.exe`（静态链接，无需 DLL/MinGW）+ `schema/` + 文档 |
+| `projdb-<版本>-linux-x86_64.zip` | `projdb` + `schema/` + 文档 |
+| `projdb-<版本>-macos-arm64.zip` | `projdb` + `schema/` + 文档 |
+
+解压后 `./projdb init` 就地建空库，`USAGE.txt` 里是常用命令。
+包里**不含数据库**，自己 `scan` 出来的数据永远在你机器上。
+
 > Windows 上**必须用 bash/MSYS 或 PowerShell 调**，exe 内部用 `GetCommandLineW` 取 Unicode 命令行，中文参数不会坏。
 > 空库是正常起点：`find` 返回 `{"count":0,"ok":true}`，不报错。
 
