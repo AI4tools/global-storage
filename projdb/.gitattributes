@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+# 二进制/第三方原样保留
+vendor/sqlite3.c   -text
+vendor/sqlite3.h   -text
+*.db               binary
+*.png              binary
+*.ico              binary

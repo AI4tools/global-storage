@@ -1,0 +1,21 @@
+{
+  "roots": [
+    {
+      "label": "wechat",
+      "path": "C:\\Users\\11\\Documents\\xwechat_files"
+    }
+  ],
+  "db": "db/resource.db",
+  "reports": "reports",
+  "archive": null,
+  "backup": {
+    "targets": [
+      "E:\\Backups\\resource-hub"
+    ],
+    "interval_hours": 6,
+    "keep_recent_days": 3,
+    "keep_daily": 30,
+    "max_snapshots": 40,
+    "min_free_gb": 2
+  }
+}

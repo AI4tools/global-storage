@@ -1,0 +1,95 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  platform: linux-x86_64, exe: build/projdb }
+          - { os: macos-latest,   platform: macos-arm64,  exe: build/projdb }
+          - { os: windows-latest, platform: win64,        exe: build/projdb.exe }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: "Toolchain (Windows: MinGW g++ 不在 PATH 时装一个)"
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if ! command -v g++ >/dev/null 2>&1; then
+            choco install mingw --no-progress -y
+            echo "C:/ProgramData/mingw64/mingw64/bin" >> "$GITHUB_PATH"
+          fi
+          g++ --version | head -1
+
+      - name: "Toolchain (Linux: g++ make)"
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++
+          g++ --version | head -1
+
+      - name: "Toolchain (macOS: 用系统 clang 的 gcc/g++ 前端)"
+        if: runner.os == 'macOS'
+        run: g++ --version | head -1
+
+      - name: 一条命令：编译 + 建空库
+        shell: bash
+        run: bash build.sh
+
+      - name: 端到端验收（21 条断言）
+        shell: bash
+        run: bash tests/acceptance.sh
+
+      - name: 发布前隐私闸门
+        shell: bash
+        run: bash tests/privacy_gate.sh
+
+      - name: 打小包
+        shell: bash
+        run: python tools/package.py --exe ${{ matrix.exe }} --platform ${{ matrix.platform }} --out dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: projdb-${{ matrix.platform }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: attach to release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: sha256sum
+        run: |
+          cd dist
+          sha256sum *.zip | tee SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

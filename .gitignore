@@ -1,0 +1,52 @@
+# ── 本地数据库：含真实绝对路径与私有信息，永不入库 ──
+resource-hub/db/*.db
+resource-hub/db/*.db-wal
+resource-hub/db/*.db-shm
+resource-hub/reports/*.md
+resource-hub/_test_stash/
+projdb/data/*.db
+projdb/data/*.db-wal
+projdb/data/*.db-shm
+
+# 脱敏导出物
+projdb/dist/
+
+# 扫描/生成产物
+projdb/docs/*
+!projdb/docs/README.md
+!projdb/docs/数据脱敏与发布.md
+
+# 运行期产物
+logs/
+*.log
+projdb/build/*
+!projdb/build/.gitkeep
+*.o
+*.obj
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# 第三方源码压缩包
+projdb/vendor/sqlite-amalgamation-*/
+projdb/vendor/*.zip
+
+# Python 缓存
+__pycache__/
+*.pyc
+.venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 本地一次性脚本
+_loc*.ps1
+_validate*.ps1
+_scan_markers.txt
+run_all.sh
