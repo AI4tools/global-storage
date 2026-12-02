@@ -6,16 +6,18 @@
 
 ```
 resource-hub/
-├─ config.json          根目录 + 备份配置
+├─ config.json          根目录 + 备份配置（路径全相对，可整体搬走）
 ├─ res.py               资源库 CLI（扫描/检索/标签/报表）
+├─ mcp.py               MCP stdio 服务（6 个工具，供 AI 直接调用）
 ├─ backup.py            备份服务（快照/校验/恢复/计划任务）
-├─ db/resource.db       SQLite 数据库（元数据 + 全文索引 + 压缩包清单）
-├─ reports/资源总览.md   自动生成的 Markdown 报表
+├─ db/resource.db       SQLite 数据库（元数据 + 全文索引 + 压缩包清单，不入库）
+├─ reports/资源总览.md   自动生成的 Markdown 报表（不入库）
 ├─ res.cmd              Windows 包装：`res stat`
 └─ backup.cmd           Windows 包装：`backup run`
 ```
 
-全部在 `C:\Users\11\Documents\resource-hub\`，没有散落到别处。
+位于 `C:\Users\11\Documents\global-storage\resource-hub\`，与 projdb 项目卡片库同属一个父目录，
+职责分工见上层 `README.md`。数据库与报表含本机绝对路径，已加入 `.gitignore` 不入库。
 
 ## 现在库里有什么
 
@@ -168,6 +170,63 @@ python backup.py install  # 重新注册计划任务（换机器后必须重装�
 全新目录，`res.py stat`、`res.py find`、`res.py tag ls`、`res.py report` 全部正常。
 
 配置在 `config.json` 的 `backup` 段：`targets` 可以写多个盘，写两个就是双份异地。
+
+## 与 projdb 的兼容（2026-12-02）
+
+为和同目录的 projdb 项目卡片库保持一致，hub 做了四处对齐：
+
+**1. 判断字段带出处** — `files` 表新增 `origin`(scan/human/ai)、`confidence`、`verified`。
+`note`/`tag` 等人工操作会标 `origin=human, verified=1`；AI 写入默认 `origin=ai`，
+且**不覆盖**已有人工字段（除非 CLI 显式 `--force`）。
+
+```bash
+python res.py note 4201 "含Qt/C#/Java示例"       # origin=human, verified=1
+python res.py set 4201 --note "AI补的"            # origin=ai，人工字段不覆盖
+python res.py set 4201 --note "..." --human --force # 人工强制改
+python res.py ls --origin human                   # 只看人工判断过的
+python res.py ls --verified                       # 只看核验过的
+```
+
+**2. CLI 对齐** — 全局 `--json` 开关，输出统一为 `{"ok":true,...}` / `{"ok":false,"error":...}`；
+新增 `get <ref>`（ref 可为 id/文件名/相对路径，含压缩包内部条目），对齐 projdb 的 get。
+原有 `scan/dup/pairs/backup` 等命令全部保留。
+
+```bash
+python res.py --json stat
+python res.py --json find 读写器
+python res.py --json get 4201
+python res.py get XK600-610IC读写器开发包.zip
+```
+
+**3. 路径可移植** — 去掉硬编码 home，`db`/`reports`/备份目标全部基于脚本所在目录解析。
+整个 `resource-hub` 目录（或整个 `global-storage`）拷走即可运行。
+
+**4. MCP 接口** — `mcp.py` 提供 stdio MCP 服务，协议与 projdb 一致（JSON-RPC 2.0 / 2024-11-05）：
+
+| 工具 | 作用 |
+|---|---|
+| `find_files{query,limit}` | 全文检索（含压缩包内条目） |
+| `get_file{ref}` | 完整卡片 + 包内条目 |
+| `list_files{kind,domain,source,origin,min_size_mb,limit}` | 条件列文件 |
+| `tag_file{ref,tag,action}` | 加/删标签（标 human） |
+| `note_file{ref,text}` | 写备注（AI 写入，不覆盖人工字段） |
+| `stats` | 总览统计 |
+
+接入配置：
+
+```json
+{
+  "mcpServers": {
+    "resource-hub": {
+      "command": "python",
+      "args": ["C:\\Users\\11\\Documents\\global-storage\\resource-hub\\mcp.py"]
+    }
+  }
+}
+```
+
+> 注：本目录的中文检索仍用 `tokenize='trigram'`，2 字中文词（如「截图」「武器」）FTS 不命中，
+> 由 LIKE 兜底覆盖文件名/路径/备注/包内条目。若要彻底解决，需改 bigram 并 `scan --full` 重建索引。
 
 ## 已知边界
 
