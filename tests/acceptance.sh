@@ -2,8 +2,11 @@
 # projdb 验收脚本：干净库 → 建库 → 断言检索/中文/去重/MCP
 # 用法: bash tests/acceptance.sh        （不依赖本机任何真实项目目录，自己造三个假工程）
 cd "$(dirname "$0")/.." || exit 1
-P=./build/projdb.exe
-[ -x "$P" ] || { echo "先跑 ./build.sh 生成 build/projdb.exe"; exit 1; }
+# 可执行文件按平台取（Windows 编译出 projdb.exe，Linux/macOS 是 projdb）
+if [ -n "$PROJDB_EXE" ] && [ -x "$PROJDB_EXE" ]; then P="$PROJDB_EXE"
+elif [ -x ./build/projdb ]; then P=./build/projdb
+elif [ -x ./build/projdb.exe ]; then P=./build/projdb.exe
+else echo "先跑 ./build.sh 生成 build/projdb[.exe]"; exit 1; fi
 
 FIXWIN="$(pwd -W 2>/dev/null || pwd)"      # 原生 exe 只认 F:/... 形式，不认 /f/...
 FIX="$FIXWIN/build/_accept_fix.$$"       # 放仓库内，跑完删掉

@@ -19,7 +19,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest,  platform: linux-x86_64, exe: build/projdb }
-          - { os: macos-14,       platform: macos-arm64,  exe: build/projdb }
+          - { os: macos-latest,   platform: macos-arm64,  exe: build/projdb }
           - { os: windows-latest, platform: win64,        exe: build/projdb.exe }
     steps:
       - uses: actions/checkout@v4

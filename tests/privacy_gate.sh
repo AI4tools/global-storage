@@ -32,6 +32,19 @@ frostnova
 霜印繁星喵
 3500531428"
 
+# shell 脚本必须是 100755：Windows 上重写文件会丢可执行位，clone 到 Linux 直接 Permission denied
+if [ -n "$TOP" ] && [ "$(cd "$TOP" 2>/dev/null && pwd)" = "$HERE" ]; then
+  mode_bad=0
+  for shf in build.sh tests/acceptance.sh tests/privacy_gate.sh; do
+    m="$(git ls-files -s "$shf" | cut -d" " -f1)"
+    [ "$m" = "100755" ] || { echo "MODE $shf = ${m:-<untracked>}（应为 100755）"; mode_bad=1; }
+  done
+  if [ "$mode_bad" = "1" ]; then
+    echo "PRIVACY GATE FAIL  脚本可执行位丢了：git update-index --chmod=+x <file>"
+    exit 1
+  fi
+fi
+
 checked=0
 hits=0
 while IFS= read -r f; do
