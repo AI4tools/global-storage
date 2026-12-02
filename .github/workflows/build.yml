@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Toolchain (Windows: MinGW g++ 不在 PATH 时装一个)
+      - name: "Toolchain (Windows: MinGW g++ 不在 PATH 时装一个)"
         if: runner.os == 'Windows'
         shell: bash
         run: |
@@ -38,14 +38,14 @@ jobs:
           fi
           g++ --version | head -1
 
-      - name: Toolchain (Linux: g++ make)
+      - name: "Toolchain (Linux: g++ make)"
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq g++
           g++ --version | head -1
 
-      - name: Toolchain (macOS: 用系统 clang 的 gcc/g++ 前端)
+      - name: "Toolchain (macOS: 用系统 clang 的 gcc/g++ 前端)"
         if: runner.os == 'macOS'
         run: g++ --version | head -1
 
