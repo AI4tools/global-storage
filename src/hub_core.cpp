@@ -138,7 +138,7 @@ static std::string sniff(const std::string& path) {
         std::wstring w((size_t)n,L'\0');
         int k=MultiByteToWideChar(CP_UTF8,0,path.c_str(),-1,w.data(),n);
         w.resize((size_t)(k>0?k-1:0));
-        std::ifstream f(w, std::ios::binary);
+        std::ifstream f(std::filesystem::path(w), std::ios::binary);   // MinGW 没有 wstring 重载
 #else
         std::ifstream f(path, std::ios::binary);
 #endif
@@ -275,7 +275,7 @@ std::string partial_hash_impl(const std::string& path, int64_t size) {
     std::wstring w((size_t)n,L'\0');
     int k=MultiByteToWideChar(CP_UTF8,0,path.c_str(),-1,w.data(),n);
     w.resize((size_t)(k>0?k-1:0));
-    std::ifstream f(w, std::ios::binary);
+    std::ifstream f(std::filesystem::path(w), std::ios::binary);   // MinGW 没有 wstring 重载
 #else
     std::ifstream f(path, std::ios::binary);
 #endif
@@ -306,7 +306,7 @@ void hub_index_zip_entries(Db& db, int64_t file_id, const std::string& abspath) 
     std::wstring wpath((size_t)n, L'\0');
     int wk=MultiByteToWideChar(CP_UTF8, 0, abspath.c_str(), -1, wpath.data(), n);
     wpath.resize((size_t)(wk>0?wk-1:0));
-    std::ifstream f(wpath, std::ios::binary);
+    std::ifstream f(std::filesystem::path(wpath), std::ios::binary);   // MinGW 没有 wstring 重载
 #else
     std::ifstream f(abspath, std::ios::binary);
 #endif

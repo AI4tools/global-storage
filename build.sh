@@ -19,12 +19,17 @@ case "$(uname -s)" in
   Darwin) STDLINK="" ;;
 esac
 
+# MSYS 下常常没有 cc 这个别名，$CC 也可能是外部环境塞进来的死路径：验证能跑再认
+CC="${CC:-gcc}"
+command -v "$CC" >/dev/null 2>&1 || CC=gcc
+command -v "$CC" >/dev/null 2>&1 || CC=clang
+
 SQLITE_FLAGS="-O2 -std=c11 -w -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_THREADSAFE=1 \
 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_OMIT_DEPRECATED"
 
 if [ ! -f build/sqlite3.o ] || [ vendor/sqlite3.c -nt build/sqlite3.o ]; then
   echo "[1/3] compiling sqlite3.c amalgamation ..."
-  gcc $SQLITE_FLAGS -c vendor/sqlite3.c -o build/sqlite3.o
+  $CC $SQLITE_FLAGS -c vendor/sqlite3.c -o build/sqlite3.o
 else
   echo "[1/3] sqlite3.o up to date"
 fi
@@ -32,10 +37,10 @@ fi
 if [ ! -f build/libminiz.a ]; then
   echo "[2/4] compiling miniz ..."
   mkdir -p build/mz
-  cc -O2 -w -Ivendor -c vendor/miniz.c      -o build/mz/miniz.o
-  cc -O2 -w -Ivendor -c vendor/miniz_tdef.c  -o build/mz/miniz_tdef.o
-  cc -O2 -w -Ivendor -c vendor/miniz_tinfl.c -o build/mz/miniz_tinfl.o
-  cc -O2 -w -Ivendor -c vendor/miniz_zip.c   -o build/mz/miniz_zip.o
+  "$CC" -O2 -w -Ivendor -c vendor/miniz.c      -o build/mz/miniz.o
+  "$CC" -O2 -w -Ivendor -c vendor/miniz_tdef.c  -o build/mz/miniz_tdef.o
+  "$CC" -O2 -w -Ivendor -c vendor/miniz_tinfl.c -o build/mz/miniz_tinfl.o
+  "$CC" -O2 -w -Ivendor -c vendor/miniz_zip.c   -o build/mz/miniz_zip.o
   ar rcs build/libminiz.a build/mz/miniz.o build/mz/miniz_tdef.o build/mz/miniz_tinfl.o build/mz/miniz_zip.o
 else
   echo "[2/4] miniz up to date"

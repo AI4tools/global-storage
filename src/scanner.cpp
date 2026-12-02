@@ -119,6 +119,20 @@ std::string iso_local(std::chrono::system_clock::time_point tp) {
     return std::string(buf);
 }
 
+// fs::file_time_type -> ISO。不用 std::chrono::clock_cast：
+// Apple clang 的 libc++ 至今没有它（CI 实测 no member named 'clock_cast'）。
+std::string fs_time_iso(std::filesystem::file_time_type t) {
+    using SCD = std::chrono::system_clock::duration;
+    const auto ft = std::chrono::duration_cast<SCD>(
+        std::filesystem::file_time_type::clock::now().time_since_epoch());
+    const auto st = std::chrono::duration_cast<SCD>(
+        std::chrono::system_clock::now().time_since_epoch());
+    const auto sys = std::chrono::system_clock::time_point(
+        std::chrono::duration_cast<SCD>(t.time_since_epoch()) - (ft - st));
+    return iso_local(sys);
+}
+
+
 bool csv_contains(std::string_view csv, std::string_view want) {
     size_t pos = 0;
     while (pos <= csv.size()) {
@@ -385,7 +399,7 @@ ScanResult scan_project(const std::string& root, const ScanOpts& opts) {
 
     if (have_mtime) {
         try {
-            r.last_touch = iso_local(std::chrono::clock_cast<std::chrono::system_clock>(max_mtime));
+            r.last_touch = fs_time_iso(max_mtime);   // 跨平台：不用 clock_cast
         } catch (...) {
             ++r.errors;
         }
