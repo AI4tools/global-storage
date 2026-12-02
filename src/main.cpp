@@ -555,6 +555,8 @@ static int cmd_kw(Ctx& c, const Args& a) {
 // ───────────────────────── scan ─────────────────────────
 static bool has_project_marker(const std::string& dir) {
     if (is_dir(dir + "/.git")) return true;
+    // 结构判定：Unity 工程常常既没 README 也没 .git，但 Assets + ProjectSettings 就是铁证
+    if (is_dir(dir + "/Assets") && is_dir(dir + "/ProjectSettings")) return true;
     for (auto& n : list_dir(dir)) {
         std::string ln = to_lower_ascii(n);
         if (ln == "agents.md" || ln == "claude.md" || ln == "cmakelists.txt" ||

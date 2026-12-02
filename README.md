@@ -46,26 +46,47 @@
 
 ---
 
-## 2. 快速开始
+## 2. 快速开始：一条命令，源码 → 空库
+
+仓库里**没有任何数据库**，也没必要有。clone 下来跑一条命令，就地生成一个空的、schema 和 FTS 都齐的库：
 
 ```bash
-git clone <this-repo> projdb && cd projdb
-./build.sh                          # 首次会编译 sqlite3 amalgamation（约 2 分钟）
-
-P=./build/projdb.exe
-export PROJDB_DB=./data/projdb.db   # 也可不设，默认就是这个路径
-
-$P init                             # 建库（幂等）
-$P add /path/to/your-project --purpose "一句话定位" --tag "tag1,tag2"
-$P find 截图                        # 中文检索
-$P get your-project                 # 完整卡片
-$P scan /path/to/projects --apply   # 全量发现并入库（默认根是当前目录）
-$P doctor                           # 一致性检查（自动修复 FTS）
+git clone https://github.com/AI4tools/global-storage.git projdb && cd projdb
+./build.sh          # Windows / MSYS / Linux / macOS 都行；有 make 的机器也可 `make`
 ```
 
-> 数据库文件 `data/*.db` 不入版本库：它装的是本机绝对路径和私有仓库信息。见 §9。
+输出就两样：
+
+```
+[3/3] ok -> 4.7M build/projdb.exe
+[db] 新建空库：<repo>/data/projdb.db
+db: <repo>/data/projdb.db
+tables(20): ai_job ... tag          ← 13 张业务表 + 7 个 FTS 影子表
+     project rows   0
+     fts rows       0
+     missing fts    0
+```
+
+`data/projdb.db` 已存在时只补 schema，**不会覆盖你的数据**。库位置可用 `PROJDB_DB` 或 `make DB=...` 改。
+
+然后才是喂数据：
+
+```bash
+P=./build/projdb.exe
+$P scan /你的项目根 --apply        # 按工程结构发现并入库（Unity 认 Assets+ProjectSettings）
+$P add  /某个项目 --purpose "一句话定位" --tag "tag1,tag2"
+$P find 寻路                        # 中文检索，2 字词可用
+$P get your-project                 # 完整卡片
+$P doctor                           # 一致性检查（自动修 FTS）
+```
+
+```bash
+make test     # 端到端验收：21 条断言，自造假工程，PASS=21 FAIL=0
+make gate     # 发布前隐私闸门
+```
 
 > Windows 上**必须用 bash/MSYS 或 PowerShell 调**，exe 内部用 `GetCommandLineW` 取 Unicode 命令行，中文参数不会坏。
+> 空库是正常起点：`find` 返回 `{"count":0,"ok":true}`，不报错。
 
 ---
 

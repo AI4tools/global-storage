@@ -4,14 +4,24 @@
 # 退出码 0 = 干净，1 = 有命中（此时不要 push）。
 cd "$(dirname "$0")/.." || exit 1
 
-# 检查范围：git 仓库用 git ls-files（精确等于要发布的内容），否则全目录扫（剥掉数据/产物）
-if git rev-parse --git-dir >/dev/null 2>&1; then
+# 检查范围：仓库根就是当前目录时用 git ls-files（精确等于要发布的内容），
+# 否则（未 init / 只是被更大的仓库包住的子目录）退回全目录扫，剥掉数据与产物。
+# 注意：只用 `git rev-parse --git-dir` 判断会误判——子目录也会找到上层 .git，
+# 于是 git ls-files 返回空，闸门「通过」但什么都没查（fail-open）。
+TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+if [ -n "$TOP" ] && [ "$(cd "$TOP" && pwd)" = "$HERE" ]; then
   mapfile -t FILES < <(git ls-files)
 else
   mapfile -t FILES < <(find . -type f \
     -not -path './.git/*' -not -path './data/*' -not -path './dist/*' \
     -not -path './build/*' -not -path './vendor/*' -not -path './logs/*' \
     -not -path '*/__pycache__/*' -printf '%P\n')
+fi
+
+if [ "${#FILES[@]}" -eq 0 ]; then
+  echo "PRIVACY GATE FAIL  没扫到任何文件（路径判定出错？）—— 宁可不放行"
+  exit 1
 fi
 
 PATTERNS=(
