@@ -29,15 +29,27 @@ else
   echo "[1/3] sqlite3.o up to date"
 fi
 
-echo "[2/3] compiling projdb ..."
+if [ ! -f build/libminiz.a ]; then
+  echo "[2/4] compiling miniz ..."
+  mkdir -p build/mz
+  cc -O2 -w -Ivendor -c vendor/miniz.c      -o build/mz/miniz.o
+  cc -O2 -w -Ivendor -c vendor/miniz_tdef.c  -o build/mz/miniz_tdef.o
+  cc -O2 -w -Ivendor -c vendor/miniz_tinfl.c -o build/mz/miniz_tinfl.o
+  cc -O2 -w -Ivendor -c vendor/miniz_zip.c   -o build/mz/miniz_zip.o
+  ar rcs build/libminiz.a build/mz/miniz.o build/mz/miniz_tdef.o build/mz/miniz_tinfl.o build/mz/miniz_zip.o
+else
+  echo "[2/4] miniz up to date"
+fi
+
+echo "[3/4] compiling projdb ..."
 g++ -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
     -Isrc -Ivendor \
     src/common.cpp src/json.cpp src/textproc.cpp src/scanner.cpp src/db.cpp src/ai.cpp \
-    src/cmd_ai.cpp src/mcp.cpp src/main.cpp \
-    build/sqlite3.o -o "build/projdb$EXE" \
+    src/cmd_ai.cpp src/hub_core.cpp src/hub_cmd.cpp src/main.cpp \
+    build/sqlite3.o build/libminiz.a -o "build/projdb$EXE" \
     $STDLINK -lpthread
 
-echo "[3/3] ok -> $(ls -lh "build/projdb$EXE" | awk '{print $5}') build/projdb$EXE"
+echo "[4/4] ok -> $(ls -lh "build/projdb$EXE" | awk '{print $5}') build/projdb$EXE"
 
 # ③ 建空库（幂等）：不动已有数据，只确保 schema 与 FTS 就绪
 if [ -f "$DB" ]; then
@@ -54,6 +66,5 @@ cat <<EOF
   ./build/projdb${EXE} scan <你的项目根> --apply     # 扫目录建卡片
   ./build/projdb${EXE} add  <某个项目> --purpose "..."  # 单个入库
   ./build/projdb${EXE} find 寻路 --json              # 中文检索
-  ./build/projdb${EXE} mcp                          # 给 AI 用（stdio）
 空库是正常起点：项目 0 条，schema 齐全，随时可扫。
 EOF

@@ -27,18 +27,29 @@ import sys
 import time
 from datetime import datetime, timedelta
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(HERE, "config.json")
+import common as cm
+
+HERE = cm.HERE
+CONFIG_PATH = cm.CONFIG_PATH
 TASK_NAME = "ResourceHubBackup"
 
-# 快照里必须包含的内容（均相对 resource-hub）
-CODE_FILES = ["res.py", "backup.py", "res.cmd", "backup.cmd", "README.md", "config.json"]
+# 公共行为层：配置/路径/格式化统一由 common 提供（对齐 projdb）
+load_cfg = cm.load_cfg
+now_iso = cm.now_iso
+fmt_size = cm.fmt_size
+normalize_base = cm.normalize_base
+
+# 快照里附带的代码/配置（均相对项目根；C++ 已取代 res.py，备份脚本保留过渡）
+CODE_FILES = ["tools/backup.py", "tools/common.py", "tools/backup.cmd",
+              "config.json", "README.md", "schema/resource.sql"]
 EXTRA_DIRS = ["reports"]
 
+# --db 命令行参数，由 main 设置
+_DB_OVERRIDE = ""
 
-def load_cfg() -> dict:
-    with open(CONFIG_PATH, encoding="utf-8") as f:
-        return json.load(f)
+
+def db_path(cfg: dict) -> str:
+    return cm.resolve_db(cfg, _DB_OVERRIDE)
 
 
 def cfg_backup(cfg) -> dict:
@@ -55,18 +66,6 @@ def cfg_backup(cfg) -> dict:
 
 def now_tag() -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S")
-
-
-def now_iso() -> str:
-    return datetime.now().isoformat(timespec="seconds")
-
-
-def fmt_size(n) -> str:
-    n = float(n or 0)
-    for u in ("B", "KB", "MB", "GB", "TB"):
-        if n < 1024 or u == "TB":
-            return f"{n:.0f}{u}" if u == "B" else f"{n:.1f}{u}"
-        n /= 1024
 
 
 def sha256(path: str) -> str:
@@ -174,8 +173,7 @@ def list_snapshots(target_root: str) -> list[dict]:
 
 def do_snapshot(target_root: str, cfg: dict, dry_run=False) -> dict:
     b = cfg_backup(cfg)
-    db = cfg.get("db", "db/resource.db")
-    db = db if os.path.isabs(db) else os.path.join(HERE, db)
+    db = db_path(cfg)
     if not os.path.isfile(db):
         raise SystemExit(f"[FAIL] 数据库不存在: {db}")
 
@@ -218,7 +216,7 @@ def _snapshot_into(target_root, snap_dir, tmp_dir, db, dry_run, tag, b) -> dict:
     for name in CODE_FILES:
         src = os.path.join(HERE, name)
         if os.path.isfile(src):
-            dst = os.path.join(tmp_dir, name)
+            dst = os.path.join(tmp_dir, os.path.basename(name))
             shutil.copy2(src, dst)
     for d in EXTRA_DIRS:
         src = os.path.join(HERE, d)
@@ -339,8 +337,7 @@ def physical_disk_map() -> dict[str, int]:
 def cmd_doctor(cfg, args):
     """体检：快照是否可用、是否有异地、任务是否在跑。"""
     b = cfg_backup(cfg)
-    db = cfg.get("db", "db/resource.db")
-    db = db if os.path.isabs(db) else os.path.join(HERE, db)
+    db = db_path(cfg)
     problems, notes = [], []
 
     print("== 本地")
@@ -436,8 +433,7 @@ def cmd_doctor(cfg, args):
 
 def ensure_index_fresh(cfg: dict, max_age_hours: float = 24) -> str | None:
     """索引太旧就先跑一次增量扫描，让备份的库是当前的。"""
-    db = cfg.get("db", "db/resource.db")
-    db = db if os.path.isabs(db) else os.path.join(HERE, db)
+    db = db_path(cfg)
     if not os.path.isfile(db):
         return None
     try:
@@ -457,8 +453,10 @@ def ensure_index_fresh(cfg: dict, max_age_hours: float = 24) -> str | None:
         return None
 
     import subprocess
-    r = subprocess.run([sys.executable, os.path.join(HERE, "res.py"), "scan"],
-                       cwd=HERE, capture_output=True, text=True,
+    exe = os.path.join(HERE, "build", "projdb.exe")
+    if not os.path.isfile(exe):
+        return "索引已过期，但找不到 build/projdb.exe，无法刷新"
+    r = subprocess.run([exe, "res", "scan"], cwd=HERE, capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     if r.returncode != 0:
         return f"扫描失败: {(r.stderr or '').strip()[:200]}"
@@ -855,8 +853,7 @@ def cmd_restore(cfg, args):
     if not os.path.isfile(src_db):
         print("[FAIL] 快照里没有 resource.db")
         return 2
-    db = cfg.get("db", "db/resource.db")
-    db = db if os.path.isabs(db) else os.path.join(HERE, db)
+    db = db_path(cfg)
 
     # 关键：先把候选库验完，再动正式库
     good, why = db_ok(src_db)
@@ -911,7 +908,7 @@ def cmd_restore(cfg, args):
             print("       已自动回滚到恢复前的库")
         return 2
     print(f"[OK] 已恢复 {snap_name} → {db}  {why}")
-    print("     提示: 恢复后跑一次 `python res.py scan` 让索引与磁盘重新对齐")
+    print("     提示: 恢复后跑一次 `build/projdb.exe res scan` 让索引与磁盘重新对齐")
 
     # 恢复前留底不要无限堆积，只留最近 3 份
     dbdir = os.path.dirname(db)
@@ -977,7 +974,7 @@ def cmd_install(cfg, args):
     b = cfg_backup(cfg)
     interval = int(args.interval or b["interval_hours"])
     python = sys.executable
-    script = os.path.join(HERE, "backup.py")
+    script = os.path.join(HERE, "tools", "backup.py")
 
     xml = TASK_XML.format(
         start=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
@@ -1051,6 +1048,7 @@ def main():
     except Exception:
         pass
     ap = argparse.ArgumentParser(prog="backup.py", description="资源库快照备份")
+    ap.add_argument("--db", help="数据库路径（覆盖 RESOURCE_DB 与 config.db）")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="立刻做一次快照")
@@ -1086,6 +1084,8 @@ def main():
     d.add_argument("--interval", type=int)
 
     args = ap.parse_args()
+    global _DB_OVERRIDE
+    _DB_OVERRIDE = args.db or ""
     cfg = load_cfg()
 
     # 定时任务只在备份系统文件；顺手确认索引没过期，过期就先增量扫一遍

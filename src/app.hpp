@@ -44,7 +44,6 @@ std::string build_material(Db& db, int64_t pid, size_t budget = 7000);
 
 // ---- 子命令 ----
 int cmd_ai(Ctx& c, const Args& a);    // cmd_ai.cpp
-int cmd_mcp(Ctx& c, const Args& a);   // mcp.cpp
 
 // ---- 输出 ----
 void out_json(const Json& j);

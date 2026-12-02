@@ -72,22 +72,21 @@ $P sym UIManager --json
 | 确认文件是否存在/多大 | `ls` / `stat` |
 | 需要最新代码 | 库是快照，代码变了要 `scan --apply` 或 `add` 重扫 |
 
-## 接进 MCP（opencode / Claude 等）
+## AI 接入：直接跑 CLI（不用 MCP）
 
-```json
-{
-  "mcp": {
-    "projdb": {
-      "type": "local",
-      "command": ["<repo>/build/projdb.exe", "mcp"],
-      "environment": { "PROJDB_DB": "<repo>/data/projdb.db" },
-      "enabled": true
-    }
-  }
-}
+加 `--json` 拿结构化输出，出错写 stderr。常用：
+
+```bash
+$P find "武器伤害" --json      # 定位项目
+$P get FPSGame --json          # 完整卡片
+$P sym BaseGunBehavior --json  # 符号定位
+$P ls --kind game --json       # 列项目
+$P note search "线索" --json   # 回查便签
 ```
 
-工具：`find_projects` / `get_project` / `list_projects` / `find_symbol` / `remember` / `recall` / `upsert_project`。
+原 MCP 工具与 CLI 命令一一对应：`find_projects`→`find`、`get_project`→`get`、
+`list_projects`→`ls`、`find_symbol`→`sym`、`remember`/`recall`→`note add/search`、
+`upsert_project`→`add`/`set`。只需能执行 shell 即可接入。
 
 ## 维护（人会用到，AI 一般不用）
 

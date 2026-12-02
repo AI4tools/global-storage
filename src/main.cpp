@@ -4,6 +4,7 @@
 #include "json.hpp"
 #include "scanner.hpp"
 #include "textproc.hpp"
+#include "hub.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -947,7 +948,6 @@ static void print_help() {
 "  projdb doctor [--json]                     一致性检查并自动修复 FTS\n"
 "  projdb reindex                             重建全部 FTS\n"
 "  projdb sql \"SELECT ...\" [--json]          逃生口：直接查\n"
-"  projdb mcp                                 启动 MCP stdio 服务（给 AI 用）\n"
 "\n"
 "环境:\n"
 "  PROJDB_DB    数据库路径（默认 ./data/projdb.db）\n"
@@ -1031,6 +1031,9 @@ int main(int argc, char** argv) {
     for (auto& s : uargs) uargv.push_back(s.data());
     if (!uargv.empty()) { argc = (int)uargv.size(); argv = uargv.data(); }
 #endif
+    // 第二套库：projdb res <...> 分流到 resource-hub C++ 实现
+    if (argc >= 2 && std::string(argv[1]) == "res") return cmd_hub(argc, argv);
+
     Args a = parse_args(argc, argv);
     if (a.cmd.empty() || a.has("help") || a.cmd == "help") { print_help(); return a.cmd.empty() ? 1 : 0; }
 
@@ -1046,8 +1049,8 @@ int main(int argc, char** argv) {
     std::string err;
     if (!c.db.open(c.db_path, &err)) die("open db failed: " + err);
 
-    // 除 mcp 外都确保 schema 就绪
-    if (a.cmd != "mcp") {
+    // 确保 schema 就绪
+    {
         std::string sc = guess_schema(argv[0]);
         if (sc.empty()) die("schema.sql not found (set PROJDB_HOME or run from projdb dir)");
         c.schema_path = sc;
@@ -1072,7 +1075,6 @@ int main(int argc, char** argv) {
     if (a.cmd == "sym")      return cmd_sym(c, a);
     if (a.cmd == "note")     return cmd_note(c, a);
     if (a.cmd == "ai")       { c.aicfg = load_ai_config(); return cmd_ai(c, a); }
-    if (a.cmd == "mcp")      { c.aicfg = load_ai_config(); return cmd_mcp(c, a); }
 
     std::fprintf(stderr, "unknown command: %s\n\n", a.cmd.c_str());
     print_help();

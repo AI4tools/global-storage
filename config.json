@@ -5,7 +5,7 @@
       "path": "C:\\Users\\11\\Documents\\xwechat_files"
     }
   ],
-  "db": "db/resource.db",
+  "db": "data/resource.db",
   "reports": "reports",
   "archive": null,
   "backup": {

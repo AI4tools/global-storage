@@ -1,5 +1,5 @@
 #!/bin/bash
-# projdb 验收脚本：干净库 → 建库 → 断言检索/中文/去重/MCP
+# projdb 验收脚本：干净库 → 建库 → 断言检索/中文/去重/CLI JSON
 # 用法: bash tests/acceptance.sh        （不依赖本机任何真实项目目录，自己造三个假工程）
 cd "$(dirname "$0")/.." || exit 1
 # 可执行文件按平台取（Windows 编译出 projdb.exe，Linux/macOS 是 projdb）
@@ -78,13 +78,10 @@ echo "── 5. 一致性 ──"
 chk "doctor missing_fts"       "$($P doctor --json | jq_ "['missing_fts']")" "0"
 chk "doctor healthy"           "$($P doctor --json | jq_ "['healthy']")" "True"
 
-echo "── 6. MCP 协议 ──"
-OUT=$(printf '%s\n' \
- '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}' \
- '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find_projects","arguments":{"query":"截图"}}}' \
- | $P mcp 2>/dev/null)
-chk "MCP protocolVersion"      "$(echo "$OUT" | head -1 | "$PY" -c "import sys,json;print(json.load(sys.stdin)['result']['protocolVersion'])")" "2024-11-05"
-chk "MCP find_projects 命中"   "$(echo "$OUT" | tail -1 | "$PY" -c "import sys,json;print('jxgy2' in json.load(sys.stdin)['result']['content'][0]['text'])")" "True"
+echo "── 6. CLI JSON 输出 ──"
+OUT=$($P find "截图" --json 2>/dev/null)
+chk "CLI JSON ok"              "$(echo "$OUT" | "$PY" -c "import sys,json;print(json.load(sys.stdin)['ok'])")" "True"
+chk "CLI JSON find 命中"       "$(echo "$OUT" | "$PY" -c "import sys,json;print('jxgy2' in str(json.load(sys.stdin)))")" "True"
 
 echo
 echo "════════ PASS=$pass FAIL=$fail ════════"

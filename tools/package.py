@@ -30,7 +30,6 @@ USAGE = """projdb {ver} ({plat}, 单文件可执行，无需额外依赖)
   {exe} get  <项目名>                      完整卡片
   {exe} sym  ConfigManager                 符号 -> 文件:行
   {exe} doctor                            一致性检查（自动修 FTS）
-  {exe} mcp                               给 AI 用（MCP stdio）
 
 库位置用 PROJDB_DB 环境变量改，默认 ./data/projdb.db。
 空库是正常起点：0 个项目，schema 齐全，随时可扫。
@@ -74,6 +73,8 @@ def main() -> int:
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         z.write(exe, f"{top}/{PLATFORMS[a.platform]}")          # 统一改名
         add(z, ROOT / "schema" / "schema.sql", "schema/schema.sql")
+        add(z, ROOT / "schema" / "resource.sql", "schema/resource.sql")
+        add(z, ROOT / "config.json", "config.json")
         add(z, ROOT / "README.md", "README.md")
         add(z, ROOT / "LICENSE", "LICENSE")
         add(z, ROOT / "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.md")

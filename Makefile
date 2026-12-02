@@ -32,7 +32,8 @@ CXXFLAGS     := -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter \
                 -Wno-missing-field-initializers -Isrc -Ivendor
 
 SRC := src/common.cpp src/json.cpp src/textproc.cpp src/scanner.cpp src/db.cpp \
-       src/ai.cpp src/cmd_ai.cpp src/mcp.cpp src/main.cpp
+       src/ai.cpp src/cmd_ai.cpp src/hub_core.cpp src/hub_cmd.cpp src/main.cpp
+CSRC := vendor/miniz.c vendor/miniz_tdef.c vendor/miniz_tinfl.c vendor/miniz_zip.c
 HDR := $(wildcard src/*.hpp)
 
 .PHONY: all db test gate clean
@@ -42,9 +43,17 @@ build/sqlite3.o: vendor/sqlite3.c
 	@mkdir -p build
 	$(CC) $(SQLITE_FLAGS) -c $< -o $@
 
-build/projdb$(EXE): $(SRC) $(HDR) build/sqlite3.o
+build/libminiz.a: $(CSRC) vendor/miniz.h vendor/miniz_common.h vendor/miniz_zip.h
+	@mkdir -p build/mz
+	$(CC) -O2 -w -Ivendor -c vendor/miniz.c      -o build/mz/miniz.o
+	$(CC) -O2 -w -Ivendor -c vendor/miniz_tdef.c  -o build/mz/miniz_tdef.o
+	$(CC) -O2 -w -Ivendor -c vendor/miniz_tinfl.c -o build/mz/miniz_tinfl.o
+	$(CC) -O2 -w -Ivendor -c vendor/miniz_zip.c   -o build/mz/miniz_zip.o
+	$(AR) rcs $@ build/mz/miniz.o build/mz/miniz_tdef.o build/mz/miniz_tinfl.o build/mz/miniz_zip.o
+
+build/projdb$(EXE): $(SRC) $(HDR) build/sqlite3.o build/libminiz.a
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(SRC) build/sqlite3.o -o $@ $(LDFLAGS_STATIC) -lpthread
+	$(CXX) $(CXXFLAGS) $(SRC) build/sqlite3.o build/libminiz.a -o $@ $(LDFLAGS_STATIC) -lpthread
 
 db: build/projdb$(EXE)
 	@mkdir -p data
