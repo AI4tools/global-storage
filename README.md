@@ -3,7 +3,21 @@
 给「一堆散落在磁盘上的项目」建一张可查询的卡片库，让 AI 一条 SQL / 一个工具调用就能回答：
 **哪个项目在哪、干什么的、怎么用、核心逻辑是什么**。
 
-零第三方依赖：SQLite amalgamation + 标准 C++20，MinGW 一条命令编译。
+零第三方依赖（SQLite amalgamation + 标准 C++20），一条命令出可执行文件和空库；
+仓库里**不含任何数据库**，数据永远只在你自己机器上。
+
+| 你有的问题 | projdb 的回答 |
+|---|---|
+| 「上次那个做寻路的项目在哪？」 | `find 寻路` → 项目名 + 路径 + 一句话定位 |
+| 「这个工程怎么跑？」 | `get <项目>` → 入口命令、坑、子系统清单 |
+| 「`ConfigManager` 在哪个文件第几行？」 | `sym ConfigManager` → `Assets/.../ConfigManager.cs:7` |
+| 想让 AI 自己查 | `projdb mcp` → 7 个 MCP 工具接进任意 agent |
+
+- **三层索引**：项目卡片 / 模块摘要 / 符号定位，不是文件全量索引
+- **中文能搜**：FTS5 + bigram 预处理，2 字词（寻路、截图、武器）直接命中
+- **判断字段有出处**：`origin`(scan/human/ai) + `confidence` + `verified`，AI 的猜测不会被当成事实
+- **可移植**：`./build.sh` 或 `make` 一条命令，Windows / Linux / macOS
+- **可验证**：21 条端到端断言 + 发布前隐私闸门，都在 `tests/`
 
 ---
 
@@ -247,7 +261,10 @@ v_card              视图：一眼看全
 
 ```
 projdb/
-├── build.sh                一条命令构建
+├── build.sh                一条命令：编译 + 建空库
+├── Makefile                同上（make / make test / make gate）
+├── LICENSE                 MIT
+├── THIRD-PARTY-NOTICES.md  SQLite 公有领域声明
 ├── schema/schema.sql       DDL（含 FTS5）
 ├── vendor/sqlite3.c/.h     3.54.1 amalgamation（编译期唯一依赖）
 ├── src/
@@ -337,3 +354,18 @@ CI 里直接挂这一步即可。
 
 > 默认路径全部可移植：`PROJDB_DB` 不设就是 `./data/projdb.db`，`scan` 不传根就扫当前目录，
 > schema 按 exe 相对位置找。换机器 clone 下来 `./build.sh` 就能跑。
+
+---
+
+## 10. 许可
+
+本项目以 **MIT License** 发布，全文见 [`LICENSE`](LICENSE)。
+
+```
+Copyright (c) 2026 AI4tools
+```
+
+随仓库分发的第三方组件（SQLite 3.54.1 amalgamation，公有领域）与其许可差异见
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。`vendor/sqlite3.c` 未做任何修改。
+
+编译自己的派生版本、嵌入到商业产品、内部二次分发都允许；唯一要求是保留版权与许可声明。
