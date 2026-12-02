@@ -51,7 +51,7 @@ jobs:
 
       - name: 一条命令：编译 + 建空库
         shell: bash
-        run: ./build.sh
+        run: bash build.sh
 
       - name: 端到端验收（21 条断言）
         shell: bash
